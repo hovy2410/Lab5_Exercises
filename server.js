@@ -52,6 +52,35 @@ app.get('/api/todos', (req, res) => {
   res.json(result);
 });
 
+// POST /api/todos
+app.post('/api/todos', (req, res) => {
+  const { title } = req.body;
+
+  // Kiểm tra thiếu, không phải chuỗi, rỗng hoặc dài quá 100 ký tự
+  if (!title || typeof title !== 'string' || title.trim().length === 0) {
+    return res.status(400).json({ error: 'Title không được để trống và phải là chuỗi văn bản.' });
+  }
+  if (title.trim().length > 100) {
+    return res.status(400).json({ error: 'Title không được vượt quá 100 ký tự.' });
+  }
+
+  const cleanTitle = title.trim();
+
+  // Extension: Chặn trùng lặp (409 Conflict)
+  const isDuplicate = todos.some(t => t.title.toLowerCase() === cleanTitle.toLowerCase());
+  if (isDuplicate) {
+    return res.status(409).json({ error: 'Công việc này đã tồn tại.' });
+  }
+
+  const newTodo = {
+    id: nextId++,
+    title: cleanTitle,
+    done: false
+  };
+  todos.push(newTodo);
+  res.status(201).json(newTodo);
+});
+
 app.listen(PORT, () => {
   console.log(`Server chạy tại http://localhost:${PORT}`);
 });
