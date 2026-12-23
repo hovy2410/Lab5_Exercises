@@ -34,7 +34,15 @@ let todos = [
 ];
 let nextId = 6;
 
-// GET /api/todos (Hỗ trợ lọc ?done=true/false và tìm kiếm ?q=...)
+// 3. GET /api/todos/stats 
+app.get('/api/todos/stats', (req, res) => {
+  const total = todos.length;
+  const done = todos.filter(t => t.done).length;
+  const remaining = total - done;
+  res.json({ total, done, remaining });
+});
+
+// 4. GET /api/todos (Hỗ trợ lọc ?done=true/false và tìm kiếm ?q=...)
 app.get('/api/todos', (req, res) => {
   let result = [...todos];
   const { done, q } = req.query;
@@ -52,7 +60,7 @@ app.get('/api/todos', (req, res) => {
   res.json(result);
 });
 
-// POST /api/todos
+// 5. POST /api/todos
 app.post('/api/todos', (req, res) => {
   const { title } = req.body;
 
@@ -79,6 +87,36 @@ app.post('/api/todos', (req, res) => {
   };
   todos.push(newTodo);
   res.status(201).json(newTodo);
+});
+
+// 6. PUT /api/todos/:id
+app.put('/api/todos/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const todo = todos.find(t => t.id === id);
+  if (!todo) return res.status(404).json({ error: 'Không tìm thấy công việc.' });
+
+  const { title, done } = req.body;
+  if (title !== undefined) {
+    if (typeof title !== 'string' || title.trim().length === 0 || title.trim().length > 100) {
+      return res.status(400).json({ error: 'Title không hợp lệ (1-100 ký tự).' });
+    }
+    todo.title = title.trim();
+  }
+  if (done !== undefined) {
+    todo.done = Boolean(done);
+  }
+
+  res.json(todo);
+});
+
+// 7. DELETE /api/todos/:id
+app.delete('/api/todos/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const index = todos.findIndex(t => t.id === id);
+  if (index === -1) return res.status(404).json({ error: 'Không tìm thấy công việc.' });
+
+  const deleted = todos.splice(index, 1)[0];
+  res.json(deleted);
 });
 
 app.listen(PORT, () => {
