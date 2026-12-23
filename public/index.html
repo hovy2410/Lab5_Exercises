@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Todos</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f4f4f6;
+      color: #111827;
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      padding: 32px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      color: #000000;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 15px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      outline: none;
+      color: #111827;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]::placeholder {
+      color: #9ca3af;
+    }
+
+    input[type="text"]:focus {
+      border-color: #6d28d9;
+    }
+
+    #add-btn {
+      background-color: #6d28d9;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 0 20px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    #add-btn:hover:not(:disabled) {
+      background-color: #5b21b6;
+    }
+
+    .error {
+      color: #dc2626;
+      font-size: 13px;
+      min-height: 20px;
+      margin-bottom: 10px;
+    }
+
+    .filters {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .filters button {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 14px;
+      color: #374151;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filters button:hover:not(:disabled) {
+      background-color: #f9fafb;
+    }
+
+    .filters button.active {
+      border-color: #7c3aed;
+      color: #5b21b6;
+      font-weight: 500;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    li:last-child {
+      border-bottom: none;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      flex: 1;
+      user-select: none;
+    }
+
+    .checkbox-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background-color: #d1d5db;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s;
+    }
+
+    .checkbox-icon.checked {
+      background-color: #4ade80;
+    }
+
+    .checkbox-icon svg {
+      display: none;
+      width: 14px;
+      height: 14px;
+      stroke: #ffffff;
+      stroke-width: 3;
+      fill: none;
+    }
+
+    .checkbox-icon.checked svg {
+      display: block;
+    }
+
+    .todo-title {
+      font-size: 15px;
+      color: #1f2937;
+    }
+
+    .todo-title.done {
+      text-decoration: line-through;
+      color: #9ca3af;
+    }
+
+    .delete-btn {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 14px;
+      color: #dc2626;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .delete-btn:hover:not(:disabled) {
+      background-color: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>My Todos</h1>
+
+    <form id="todo-form" class="input-group">
+      <input type="text" id="todo-input" placeholder="New todo..." autocomplete="off" />
+      <button type="submit" id="add-btn">Add</button>
+    </form>
+    <div id="error-msg" class="error"></div>
+
+    <div class="filters">
+      <button type="button" data-filter="all" class="active">All</button>
+      <button type="button" data-filter="done">Done</button>
+      <button type="button" data-filter="active">Active</button>
+    </div>
+
+    <ul id="todo-list"></ul>
+  </div>
+
+  <script>
+    const API_URL = '/api/todos';
+    let currentFilter = 'all';
+    let isSubmitting = false;
+
+    const form = document.getElementById('todo-form');
+    const input = document.getElementById('todo-input');
+    const errorMsg = document.getElementById('error-msg');
+    const listEl = document.getElementById('todo-list');
+    const filterBtns = document.querySelectorAll('.filters button');
+
+    function setLoading(loading) {
+      isSubmitting = loading;
+      document.querySelectorAll('button').forEach(btn => btn.disabled = loading);
+    }
+
+    async function loadTodos() {
+      let url = API_URL;
+      if (currentFilter === 'done') url += '?done=true';
+      if (currentFilter === 'active') url += '?done=false';
+
+      const res = await fetch(url);
+      const todos = await res.json();
+      renderTodos(todos);
+    }
+
+    function renderTodos(todos) {
+      listEl.innerHTML = '';
+      todos.forEach(todo => {
+        const li = document.createElement('li');
+
+        const itemLeft = document.createElement('div');
+        itemLeft.className = 'todo-item';
+        itemLeft.onclick = () => toggleTodo(todo);
+
+        const checkbox = document.createElement('span');
+        checkbox.className = 'checkbox-icon' + (todo.done ? ' checked' : '');
+        checkbox.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+        const span = document.createElement('span');
+        span.textContent = todo.title;
+        span.className = 'todo-title' + (todo.done ? ' done' : '');
+
+        itemLeft.append(checkbox, span);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = 'Delete';
+        delBtn.className = 'delete-btn';
+        delBtn.onclick = () => deleteTodo(todo.id);
+
+        li.append(itemLeft, delBtn);
+        listEl.appendChild(li);
+      });
+    }
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (isSubmitting) return;
+      errorMsg.textContent = '';
+      setLoading(true);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: input.value })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errorMsg.textContent = data.error || 'Something went wrong';
+        } else {
+          input.value = '';
+          await loadTodos();
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    async function toggleTodo(todo) {
+      if (isSubmitting) return;
+      setLoading(true);
+      try {
+        await fetch(`${API_URL}/${todo.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ done: !todo.done })
+        });
+        await loadTodos();
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function deleteTodo(id) {
+      if (isSubmitting) return;
+      setLoading(true);
+      try {
+        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        await loadTodos();
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    filterBtns.forEach(btn => {
+      btn.onclick = async () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        await loadTodos();
+      };
+    });
+
+    loadTodos();
+  </script>
+</body>
+</html>
